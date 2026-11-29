@@ -21,11 +21,12 @@ def build_models():
     # Процесс dbt унаследует адрес ClickHouse, доступный из контейнера.
     os.environ["DBT_CLICKHOUSE_HOST"] = "host.docker.internal"
 
-    # Собираем все модели проекта, включая amount_orders и amount_review.
+    # Обновляем витрины заказов и отзывов.
     subprocess.run(
         [
             "dbt",
             "build",
+            "--select", "amount_orders", "amount_review",
             "--project-dir", "/opt/dbt",
             "--profiles-dir", "/opt/dbt",
         ],

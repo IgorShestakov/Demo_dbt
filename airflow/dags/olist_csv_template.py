@@ -8,8 +8,8 @@ from airflow.sdk import Connection
 KAGGLE_URL = "https://www.kaggle.com/api/v1/datasets/download/olistbr/brazilian-ecommerce"
 
 
-def load_olist_csv(table_name: str, create_table_sql: str) -> None:
-    """Полностью обновить одну исходную таблицу из одноимённого CSV Olist."""
+def load_olist_csv(table_name: str, create_table_sql: str | None = None, *, truncate: bool = True) -> None:
+    """Загрузить исходную таблицу из одноимённого CSV Olist."""
     import clickhouse_connect
 
     # Сначала получаем CSV в память. Ошибка скачивания не затронет таблицу.
@@ -26,7 +26,8 @@ def load_olist_csv(table_name: str, create_table_sql: str) -> None:
         password=conn.password,
         database="s01_extract_data",
     ) as client:
-        # Имена таблиц и их структура заданы в коде DAG.
-        client.command(create_table_sql)
-        client.command(f"TRUNCATE TABLE {table_name}")
+        if create_table_sql is not None:
+            client.command(create_table_sql)
+        if truncate:
+            client.command(f"TRUNCATE TABLE {table_name}")
         client.raw_insert(table=table_name, insert_block=csv_data, fmt="CSVWithNames")
