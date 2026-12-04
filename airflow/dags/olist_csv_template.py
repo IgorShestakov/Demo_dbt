@@ -1,23 +1,21 @@
-from io import BytesIO
-from urllib.request import urlopen
-from zipfile import ZipFile
-
-from airflow.sdk import Connection
-
-
 KAGGLE_URL = "https://www.kaggle.com/api/v1/datasets/download/olistbr/brazilian-ecommerce"
+
+
+def read_olist_csv(table_name: str):
+    import pandas as pd
+
+    url = f"{KAGGLE_URL}/olist_{table_name}_dataset.csv"
+    # В исходных таблицах ClickHouse все колонки имеют тип String.
+    return pd.read_csv(url, compression="zip", dtype=str, keep_default_na=False)
 
 
 def load_olist_csv(table_name: str, create_table_sql: str | None = None, *, truncate: bool = True) -> None:
     """Загрузить исходную таблицу из одноимённого CSV Olist."""
     import clickhouse_connect
+    from airflow.sdk import Connection
 
-    # Сначала получаем CSV в память. Ошибка скачивания не затронет таблицу.
-    with urlopen(KAGGLE_URL, timeout=120) as response:
-        zip_bytes = response.read()
-    with ZipFile(BytesIO(zip_bytes)) as archive:
-        csv_data = archive.read(f"olist_{table_name}_dataset.csv")
-
+    # Читаем весь CSV до очистки таблицы.
+    data = read_olist_csv(table_name)
     conn = Connection.get("Clickhouse")
     with clickhouse_connect.get_client(
         host=conn.host,
@@ -30,4 +28,4 @@ def load_olist_csv(table_name: str, create_table_sql: str | None = None, *, trun
             client.command(create_table_sql)
         if truncate:
             client.command(f"TRUNCATE TABLE {table_name}")
-        client.raw_insert(table=table_name, insert_block=csv_data, fmt="CSVWithNames")
+        client.insert_df(table_name, data)
