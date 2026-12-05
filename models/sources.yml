@@ -7,3 +7,9 @@ sources:
       - name: orders
       - name: order_reviews
       - name: order_items
+      - name: customers
+      - name: sellers
+      - name: order_payments
+      - name: geolocation
+      - name: products
+      - name: product_category_name_translation
