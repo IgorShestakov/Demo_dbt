@@ -1,43 +1,27 @@
-import os
-import subprocess
+from pathlib import Path
 from datetime import timedelta
 
-from airflow.providers.standard.operators.python import PythonOperator
+from airflow.providers.standard.operators.bash import BashOperator
 from airflow.sdk import Asset, DAG
 
-orders = Asset("s01_extract_data.orders")
+DEV = Path(__file__).resolve().parents[2].name in {"dbt_dev", "Demo_dbt_dev"}
 
-# Airflow запускает DAG после обновления заказов.
 dag = DAG(
-    dag_id="transformation",
-    schedule=[orders],
+    dag_id="test_transformation" if DEV else "transformation",
+    schedule=[Asset("test.orders" if DEV else "s01_extract_data.orders")],
     catchup=False,
     max_active_runs=1,
     description="transform data",
 )
 
-
-def build_models():
-    # Процесс dbt унаследует адрес ClickHouse, доступный из контейнера.
-    os.environ["DBT_CLICKHOUSE_HOST"] = "host.docker.internal"
-
-    # Обновляем витрины заказов и отзывов.
-    subprocess.run(
-        [
-            "dbt",
-            "build",
-            "--select", "amount_orders", "amount_review",
-            "--project-dir", "/opt/dbt",
-            "--profiles-dir", "/opt/dbt",
-        ],
-        check=True,
-    )
-
-
-# Привязываем задачу к DAG. При ошибке Airflow повторит её через пять минут.
-PythonOperator(
+BashOperator(
     task_id="build_models",
-    python_callable=build_models,
+    bash_command="dbt build --select amount_orders amount_review --profiles-dir .",
+    cwd="/opt/dbt_dev" if DEV else "/opt/dbt",
+    env={"DBT_CLICKHOUSE_HOST": "host.docker.internal"},
+    append_env=True,
+    skip_on_exit_code=None,
+    do_xcom_push=False,
     dag=dag,
     retries=1,
     retry_delay=timedelta(minutes=5),
