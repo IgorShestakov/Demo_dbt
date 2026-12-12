@@ -16,7 +16,7 @@ dag = DAG(
 
 BashOperator(
     task_id="build_models",
-    bash_command="dbt build --select amount_orders amount_review --profiles-dir .",
+    bash_command="dbt build --select amount_orders amount_review olist_daily --profiles-dir .",
     cwd="/opt/dbt_dev" if DEV else "/opt/dbt",
     env={"DBT_CLICKHOUSE_HOST": "host.docker.internal"},
     append_env=True,
